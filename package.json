@@ -1,0 +1,24 @@
+{
+  "name": "thiago-bezerra-arquiteto",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --max-http-header-size=65536 node_modules/vite/bin/vite.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "images": "node scripts/import-images.mjs"
+  },
+  "dependencies": {
+    "framer-motion": "^11.11.0",
+    "lenis": "^1.1.13",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.3",
+    "sharp": "^0.33.5",
+    "vite": "^5.4.10"
+  }
+}
