@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
-import * as THREE from 'three'
+import { heroSrc } from '../responsive.js'
 
-const vert = /* glsl */ `
+const vert = `
+attribute vec2 p;
 varying vec2 vUv;
-void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+void main(){ vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }
 `
 
 const frag = /* glsl */ `
@@ -50,9 +51,13 @@ void main(){
   float ca = abs(uVel) * 0.006;
   vec2 cuv = cover(uv, zoom);
   vec3 col;
-  col.r = texture2D(uTex, cover(uv + vec2(ca, 0.0), zoom)).r;
-  col.g = texture2D(uTex, cuv).g;
-  col.b = texture2D(uTex, cover(uv - vec2(ca, 0.0), zoom)).b;
+  if (ca > 0.0004) {
+    col.r = texture2D(uTex, cover(uv + vec2(ca, 0.0), zoom)).r;
+    col.g = texture2D(uTex, cuv).g;
+    col.b = texture2D(uTex, cover(uv - vec2(ca, 0.0), zoom)).b;
+  } else {
+    col = texture2D(uTex, cuv).rgb;
+  }
 
   col = mix(col, col * vec3(1.06, 1.0, 0.92), 0.5);
   float vig = smoothstep(1.2, 0.3, length(vUv - 0.5));
@@ -73,96 +78,128 @@ export default function HeroGL({ src, play = true, scrollLink = true }) {
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
-    let renderer
-    try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
-    } catch {
-      return
+    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' })
+    if (!gl) return
+
+    const compile = (type, code) => {
+      const sh = gl.createShader(type)
+      gl.shaderSource(sh, code)
+      gl.compileShader(sh)
+      return sh
     }
+    const prog = gl.createProgram()
+    const vs = compile(gl.VERTEX_SHADER, vert)
+    const fs = compile(gl.FRAGMENT_SHADER, frag)
+    gl.attachShader(prog, vs)
+    gl.attachShader(prog, fs)
+    gl.linkProgram(prog)
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return
+    gl.useProgram(prog)
+
+    const buf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+    const loc = gl.getAttribLocation(prog, 'p')
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+
+    const U = {}
+    ;['uTex', 'uRes', 'uImg', 'uMouse', 'uTime', 'uScroll', 'uVel', 'uIntro', 'uHasTex'].forEach((n) => (U[n] = gl.getUniformLocation(prog, n)))
+    gl.uniform1i(U.uTex, 0)
+    gl.uniform1f(U.uHasTex, 0)
+    gl.uniform2f(U.uImg, 1, 1)
+
     const coarse = window.matchMedia('(pointer: coarse)').matches
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.25 : 1.6))
-
-    const scene = new THREE.Scene()
-    const camera = new THREE.Camera()
-    const uniforms = {
-      uTex: { value: null },
-      uRes: { value: new THREE.Vector2(1, 1) },
-      uImg: { value: new THREE.Vector2(1, 1) },
-      uMouse: { value: new THREE.Vector2(0.5, 0.5) },
-      uTime: { value: 0 },
-      uScroll: { value: 0 },
-      uVel: { value: 0 },
-      uIntro: { value: 0 },
-      uHasTex: { value: 0 }
-    }
-    const material = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms })
-    const geo = new THREE.PlaneGeometry(2, 2)
-    scene.add(new THREE.Mesh(geo, material))
-
+    const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.6)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const target = new THREE.Vector2(0.5, 0.5)
-    let visible = true
-    let raf
-    let t0 = null
+
+    let dead = false
     let tex
-    let lastY = window.scrollY
-    let vel = 0
+    const im = new Image()
+    im.decoding = 'async'
+    im.onload = () => {
+      if (dead) return
+      tex = gl.createTexture()
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.uniform2f(U.uImg, im.naturalWidth, im.naturalHeight)
+      gl.uniform1f(U.uHasTex, 1)
+    }
+    im.src = heroSrc(src)
 
-    new THREE.TextureLoader().load(src, (t) => {
-      tex = t
-      t.minFilter = THREE.LinearFilter
-      t.generateMipmaps = false
-      uniforms.uTex.value = t
-      uniforms.uImg.value.set(t.image.width, t.image.height)
-      uniforms.uHasTex.value = 1
-    })
-
+    let w = 1
+    let h = 1
     const resize = () => {
-      const { clientWidth: w, clientHeight: h } = canvas.parentElement
-      renderer.setSize(w, h, false)
-      uniforms.uRes.value.set(w, h)
+      w = canvas.parentElement.clientWidth
+      h = canvas.parentElement.clientHeight
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.uniform2f(U.uRes, w, h)
     }
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(canvas.parentElement)
 
+    const target = { x: 0.5, y: 0.5 }
+    const mouse = { x: 0.5, y: 0.5 }
     const onMove = (e) => {
       const r = canvas.getBoundingClientRect()
-      target.set((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height)
+      target.x = (e.clientX - r.left) / r.width
+      target.y = 1 - (e.clientY - r.top) / r.height
     }
     window.addEventListener('pointermove', onMove, { passive: true })
 
+    let visible = true
     const io = new IntersectionObserver(([en]) => (visible = en.isIntersecting))
     io.observe(canvas)
 
+    let raf
+    let t0 = null
+    let last = 0
+    const gap = coarse ? 33 : 0 // celular: 30 quadros por segundo bastam e poupam bateria
+    let intro = 0
+    let lastY = window.scrollY
+    let vel = 0
     const frame = (now) => {
       raf = requestAnimationFrame(frame)
-      if (!visible) return
-      if (reduce) uniforms.uIntro.value = 1
+      if (!visible || now - last < gap) return
+      last = now
+      if (reduce) intro = 1
       else if (playRef.current) {
         if (t0 === null) t0 = now
-        uniforms.uIntro.value = Math.min(1, (now - t0) / 2200)
+        intro = Math.min(1, (now - t0) / 2200)
       }
-      uniforms.uTime.value = now / 1000
-      uniforms.uMouse.value.lerp(target, 0.05)
+      mouse.x += (target.x - mouse.x) * 0.05
+      mouse.y += (target.y - mouse.y) * 0.05
       const y = window.scrollY
       vel += ((y - lastY) / 70 - vel) * 0.12
       lastY = y
-      uniforms.uVel.value = Math.max(-1, Math.min(1, vel))
-      uniforms.uScroll.value = scrollLink ? Math.min(1.2, y / window.innerHeight) : 0
-      renderer.render(scene, camera)
+      gl.uniform1f(U.uIntro, intro)
+      gl.uniform1f(U.uTime, now / 1000)
+      gl.uniform2f(U.uMouse, mouse.x, mouse.y)
+      gl.uniform1f(U.uVel, Math.max(-1, Math.min(1, vel)))
+      gl.uniform1f(U.uScroll, scrollLink ? Math.min(1.2, y / window.innerHeight) : 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
     raf = requestAnimationFrame(frame)
 
     return () => {
+      dead = true
       cancelAnimationFrame(raf)
       ro.disconnect()
       io.disconnect()
       window.removeEventListener('pointermove', onMove)
-      tex?.dispose()
-      geo.dispose()
-      material.dispose()
-      renderer.dispose()
+      if (tex) gl.deleteTexture(tex)
+      gl.deleteBuffer(buf)
+      gl.deleteProgram(prog)
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }, [src, scrollLink])
 

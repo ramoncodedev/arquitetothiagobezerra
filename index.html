@@ -11,9 +11,21 @@
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/img/chales-1.webp" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter+Tight:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-tight-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // pré-carrega a foto da hero conforme a rota (a versão leve no celular)
+      (function () {
+        var p = location.pathname.replace(/\/$/, '');
+        var n = p === '' ? 'chales-1' : p === '/litoral-da-bahia' ? 'tropical' : null;
+        if (!n) return;
+        var s = matchMedia('(max-width: 900px)').matches ? '-m' : '';
+        var l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'image'; l.href = '/img/' + n + s + '.webp'; l.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(l);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

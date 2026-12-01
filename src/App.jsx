@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import SmoothScroll from './components/SmoothScroll.jsx'
 import Nav from './components/Nav.jsx'
 import Cursor from './components/Cursor.jsx'
 import Preloader from './components/Preloader.jsx'
 import Home from './pages/Home.jsx'
-import ProjectPage from './pages/ProjectPage.jsx'
-import Litoral from './pages/Litoral.jsx'
+const ProjectPage = lazy(() => import('./pages/ProjectPage.jsx'))
+const Litoral = lazy(() => import('./pages/Litoral.jsx'))
 import { RouterProvider, ReadyCtx, useRouter } from './router.jsx'
 
 function Routes() {
   const { path } = useRouter()
   const m = path.match(/^\/projetos\/([^/]+)\/?$/)
-  if (m) return <ProjectPage key={m[1]} slug={m[1]} />
-  if (/^\/litoral-da-bahia\/?$/.test(path)) return <Litoral />
+  if (m) return <Suspense fallback={null}><ProjectPage key={m[1]} slug={m[1]} /></Suspense>
+  if (/^\/litoral-da-bahia\/?$/.test(path)) return <Suspense fallback={null}><Litoral /></Suspense>
   return <Home />
 }
 

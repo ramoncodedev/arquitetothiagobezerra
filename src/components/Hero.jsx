@@ -44,7 +44,7 @@ export default function Hero() {
         ))}
       </div>
 
-      <motion.div className="hero__word" style={{ y: wordY }} aria-label="Bezerra">
+      <motion.div className="hero__word" style={{ y: wordY }} role="img" aria-label="Bezerra">
         {'BEZERRA'.split('').map((c, i) => (
           <span className="hero__mask" key={i} aria-hidden>
             <motion.span

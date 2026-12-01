@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { IMG } from '../images.js'
+import { heroSrc } from '../responsive.js'
 
 export default function Preloader({ onDone }) {
   const [n, setN] = useState(0)
@@ -12,19 +13,19 @@ export default function Preloader({ onDone }) {
     let imgOk = false
     const im = new Image()
     im.onload = im.onerror = () => (imgOk = true)
-    im.src = IMG.hero
+    im.src = heroSrc(IMG.hero)
     const start = performance.now()
     const tick = (t) => {
       const el = t - start
-      let target = Math.min(1, el / 2200)
-      if (!imgOk && el < 7000) target = Math.min(target, 0.92)
+      let target = Math.min(1, el / 1200)
+      if (!imgOk && el < 4000) target = Math.min(target, 0.92)
       setN(Math.round(target * 100))
       if (target >= 1) {
         setTimeout(() => {
           setOut(true)
           document.documentElement.style.overflow = ''
           setTimeout(onDone, 450)
-        }, 250)
+        }, 150)
         return
       }
       raf = requestAnimationFrame(tick)

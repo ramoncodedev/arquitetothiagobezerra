@@ -64,9 +64,9 @@ export function RevealText({ text, as: Tag = 'h2', className, delay = 0, stagger
   const words = text.split(' ')
   const controlled = play !== undefined
   return (
-    <Tag className={'rt ' + (className || '')} aria-label={text}>
+    <Tag className={'rt ' + (className || '')} aria-label={Tag === 'span' ? undefined : text}>
       {words.map((w, i) => (
-        <span className="rt__mask" key={i} aria-hidden>
+        <span className="rt__mask" key={i} aria-hidden={Tag === 'span' ? undefined : true}>
           <motion.span
             className="rt__word"
             initial={{ y: '112%', rotate: 3 }}
