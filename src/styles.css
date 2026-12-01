@@ -60,12 +60,6 @@ sup{font-size:.4em;vertical-align:super;font-weight:500;letter-spacing:0}
 /* ---------- transição de página + preloader ---------- */
 .curtain{position:fixed;inset:0;z-index:500;background:var(--clay);color:var(--ink);display:grid;place-items:center}
 .curtain span{font-family:var(--display);font-weight:700;font-size:clamp(34px,7vw,110px);letter-spacing:-.04em;text-align:center;padding:0 var(--pad);line-height:.95}
-.preloader{position:fixed;inset:0;z-index:600;background:var(--ink);color:var(--bone);display:flex;flex-direction:column;justify-content:space-between;padding:28px var(--pad)}
-.preloader__top{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
-.preloader__mid{height:1px;background:var(--line);position:relative}
-.preloader__mid i{position:absolute;inset:0;background:var(--bone);transform-origin:left}
-.preloader__num{font-family:var(--display);font-weight:800;font-size:clamp(90px,22vw,320px);line-height:.8;letter-spacing:-.05em}
-.preloader__num small{font-size:.25em;letter-spacing:0;margin-left:.1em;opacity:.5}
 .progress{position:fixed;left:0;right:0;top:0;height:2px;background:var(--clay);transform-origin:left;z-index:150}
 
 /* ---------- nav ---------- */
